@@ -1,5 +1,7 @@
 # HomeWizard Instant (Home Assistant custom integration)
 
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/taurgis)
+
 Custom integration for **HomeWizard P1 meters** that polls the local API every **1 second**.
 
 Requires Home Assistant 2026.8.0 or newer.
@@ -90,3 +92,9 @@ A sensor is created only when the meter reports that field.
 1. Remove the integration from **Settings → Devices & services**.
 2. If you installed it manually, delete `custom_components/homewizard_instant`.
 3. If you installed it with HACS, remove **HomeWizard Instant** in HACS. Remove the custom repository there as well if you no longer want updates, then restart Home Assistant.
+
+## Support
+
+If this integration is useful, you can support its development.
+
+[![Buy Me a Coffee](https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png)](https://buymeacoffee.com/taurgis)
