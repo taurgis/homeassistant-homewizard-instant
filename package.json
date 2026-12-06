@@ -12,6 +12,6 @@
     "release:tag": "node scripts/create-release-tag.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "^2.29.7"
+    "@changesets/cli": "^3.0.3"
   }
 }
