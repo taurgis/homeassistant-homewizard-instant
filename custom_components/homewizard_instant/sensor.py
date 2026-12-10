@@ -708,15 +708,26 @@ class HomeWizardExternalSensorEntity(HomeWizardEntity, SensorEntity):
         self._device_id = device_unique_id
         self._suggested_device_class = description.suggested_device_class
         self._attr_unique_id = f"{DOMAIN}_{device_unique_id}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{DOMAIN}_{device_unique_id}")},
-            name=description.device_name,
-            manufacturer="HomeWizard",
-            model=coordinator.data.device.product_type,
-            serial_number=device_unique_id,
-        )
+        identifiers = {(DOMAIN, f"{DOMAIN}_{device_unique_id}")}
+        name = description.device_name
+        model = coordinator.data.device.product_type
         if (via_device_id := ensure_meter_device_id(coordinator)) is not None:
-            self._attr_device_info["via_device_id"] = via_device_id
+            self._attr_device_info = DeviceInfo(
+                identifiers=identifiers,
+                name=name,
+                manufacturer="HomeWizard",
+                model=model,
+                serial_number=device_unique_id,
+                via_device_id=via_device_id,
+            )
+        else:
+            self._attr_device_info = DeviceInfo(
+                identifiers=identifiers,
+                name=name,
+                manufacturer="HomeWizard",
+                model=model,
+                serial_number=device_unique_id,
+            )
 
     @property
     def native_value(self) -> float | int | str | None:

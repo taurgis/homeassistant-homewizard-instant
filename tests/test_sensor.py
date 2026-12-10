@@ -145,13 +145,18 @@ async def test_external_sensor_missing_device_key(hass, mock_config_entry, mock_
     assert external.device_class is None
 
 
-def _via_device_deprecations(records: list[logging.LogRecord]) -> list[str]:
-    """Return log messages that still mention the deprecated via device API."""
-    return [
-        record.getMessage()
-        for record in records
-        if "via_device" in record.getMessage().lower() and "deprecat" in record.getMessage().lower()
-    ]
+def _device_api_deprecations(records: list[logging.LogRecord]) -> list[str]:
+    """Return logs for device APIs Home Assistant is removing."""
+
+    def _matches(message: str) -> bool:
+        lowered = message.lower()
+        return (
+            "deprecated constant attr_" in lowered
+            or "deprecated as device infos are dataclasses" in lowered
+            or ("via_device" in lowered and "deprecat" in lowered)
+        )
+
+    return [record.getMessage() for record in records if _matches(record.getMessage())]
 
 
 async def test_external_meter_links_with_via_device_id(
@@ -198,11 +203,11 @@ async def test_external_meter_links_with_via_device_id(
     assert gas.via_device_id == parent.id
     assert water.via_device_id == parent.id
     assert parent.via_device_id is None
-    assert _via_device_deprecations(caplog.records) == []
+    assert _device_api_deprecations(caplog.records) == []
 
 
 async def test_external_sensor_device_info_uses_via_device_id(
-    hass, mock_config_entry, mock_combined_data, caplog
+    hass, mock_config_entry, mock_combined_data, caplog, device_info_fields
 ):
     """The external sensor device info stores via_device_id and not via_device."""
     mock_config_entry.add_to_hass(hass)
@@ -225,12 +230,15 @@ async def test_external_sensor_device_info_uses_via_device_id(
         mock_config_entry.entry_id,
     )
     assert parent is not None
-    assert device_info["via_device_id"] == parent.id
-    assert "via_device" not in device_info
-    assert _via_device_deprecations(caplog.records) == []
+    fields = device_info_fields(device_info)
+    assert fields["via_device_id"] == parent.id
+    assert "via_device" not in fields
+    assert _device_api_deprecations(caplog.records) == []
 
 
-async def test_external_sensor_without_parent_serial(hass, mock_config_entry, mock_combined_data):
+async def test_external_sensor_without_parent_serial(
+    hass, mock_config_entry, mock_combined_data, device_info_fields
+):
     """An external meter does not link when the P1 meter has no serial."""
     mock_config_entry.add_to_hass(hass)
     mock_combined_data.device.serial = None
@@ -242,10 +250,9 @@ async def test_external_sensor_without_parent_serial(hass, mock_config_entry, mo
 
     description = EXTERNAL_SENSORS[coordinator.data.measurement.external_devices["gas123"].type]
     external = HomeWizardExternalSensorEntity(coordinator, description, "gas123")
-    device_info = external.device_info
-    assert device_info is not None
-    assert "via_device_id" not in device_info
-    assert "via_device" not in device_info
+    fields = device_info_fields(external.device_info)
+    assert "via_device_id" not in fields
+    assert "via_device" not in fields
 
 
 async def test_import_tariff_t1_sensor_does_not_depend_on_export_t2(

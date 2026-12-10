@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from homeassistant.const import ATTR_CONNECTIONS, ATTR_IDENTIFIERS
+from typing import Any, cast
+
 from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
@@ -17,24 +18,49 @@ def meter_identifier(serial: str) -> tuple[str, str]:
     return (DOMAIN, f"{DOMAIN}_{serial}")
 
 
+def _device_info_field(info: DeviceInfo, key: str) -> Any:
+    """Return one device info field.
+
+    Home Assistant 2026.8 still builds ``DeviceInfo`` as a dict, so the value
+    lives under a plain string key. From 2026.11 it is a dataclass, and reading
+    it with ``[]`` is deprecated until that access is removed in 2027.12.
+    """
+    if isinstance(info, dict):
+        values = cast(dict[str, Any], info)
+        return values[key]
+    return getattr(info, key)
+
+
 def meter_device_info(coordinator: HWEnergyDeviceUpdateCoordinator) -> DeviceInfo:
     """Return device info for the P1 meter itself."""
     device = coordinator.data.device
-    info = DeviceInfo(
-        manufacturer="HomeWizard",
-        sw_version=device.firmware_version,
-        model_id=device.product_type,
-        model=f"{device.model_name} (Instant)",
-        serial_number=device.serial,
+    manufacturer = "HomeWizard"
+    sw_version = device.firmware_version
+    model_id = device.product_type
+    model = f"{device.model_name} (Instant)"
+    serial_number = device.serial
+    if serial_number is None:
+        return DeviceInfo(
+            manufacturer=manufacturer,
+            sw_version=sw_version,
+            model_id=model_id,
+            model=model,
+            serial_number=serial_number,
+        )
+
+    # Keyword construction works for the TypedDict on Home Assistant 2026.8 and
+    # for the dataclass on later releases. The identifier is DOMAIN-prefixed so
+    # it does not collide with the official integration. The MAC-style connection
+    # lets DHCP registered_devices discovery map this meter.
+    return DeviceInfo(
+        manufacturer=manufacturer,
+        sw_version=sw_version,
+        model_id=model_id,
+        model=model,
+        serial_number=serial_number,
+        identifiers={meter_identifier(serial_number)},
+        connections={(CONNECTION_NETWORK_MAC, serial_number)},
     )
-
-    if (serial_number := device.serial) is not None:
-        # Use a DOMAIN-prefixed identifier to avoid conflicts with the official integration.
-        info[ATTR_IDENTIFIERS] = {meter_identifier(serial_number)}
-        # Register a MAC-style connection so DHCP registered_devices discovery can map this device.
-        info[ATTR_CONNECTIONS] = {(CONNECTION_NETWORK_MAC, serial_number)}
-
-    return info
 
 
 @callback
@@ -56,13 +82,13 @@ def ensure_meter_device_id(coordinator: HWEnergyDeviceUpdateCoordinator) -> str 
         info = meter_device_info(coordinator)
         registry.async_get_or_create(
             config_entry_id=entry_id,
-            identifiers=info[ATTR_IDENTIFIERS],
-            connections=info[ATTR_CONNECTIONS],
-            manufacturer=info["manufacturer"],
-            sw_version=info["sw_version"],
-            model_id=info["model_id"],
-            model=info["model"],
-            serial_number=info["serial_number"],
+            identifiers=_device_info_field(info, "identifiers"),
+            connections=_device_info_field(info, "connections"),
+            manufacturer=_device_info_field(info, "manufacturer"),
+            sw_version=_device_info_field(info, "sw_version"),
+            model_id=_device_info_field(info, "model_id"),
+            model=_device_info_field(info, "model"),
+            serial_number=_device_info_field(info, "serial_number"),
         )
 
     return dr.async_get_device_id_by_identifier(hass, identifier, config_entry_id=entry_id)
