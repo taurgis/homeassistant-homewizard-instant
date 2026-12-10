@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5
+
+### Patch Changes
+
+- 5ee3583: Fix device registration so Home Assistant no longer warns that DeviceInfo mapping access and device info constants will stop working in 2027.12.
+
 ## 1.0.4
 
 ### Patch Changes
