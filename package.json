@@ -1,7 +1,7 @@
 {
   "name": "ha-homewizard-instant-release-tools",
   "private": true,
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Release tooling for the HomeWizard Instant Home Assistant integration",
   "license": "MIT",
   "scripts": {
