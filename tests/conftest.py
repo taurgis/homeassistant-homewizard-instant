@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+import logging
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -115,9 +117,55 @@ class FakeCombinedModels:
     system: FakeSystem | None = None
 
 
+def read_device_info(device_info: Any) -> dict[str, Any]:
+    """Return the fields set on a device info.
+
+    ``as_dict()`` is the supported reader once ``DeviceInfo`` is a dataclass.
+    Earlier releases return a plain dict from the constructor.
+    """
+    assert device_info is not None
+    as_dict = getattr(device_info, "as_dict", None)
+    if callable(as_dict):
+        fields = as_dict()
+        assert isinstance(fields, dict)
+        return fields
+    assert isinstance(device_info, dict)
+    return dict(device_info)
+
+
+_DEVICE_INFO_DEPRECATION_MARKERS = (
+    "deprecated constant attr_",
+    "deprecated as device infos are dataclasses",
+)
+
+
+def device_info_deprecation_logs(records: list[logging.LogRecord]) -> list[str]:
+    """Return log lines for DeviceInfo APIs removed in Home Assistant 2027.12."""
+    return [
+        record.getMessage()
+        for record in records
+        if any(marker in record.getMessage().lower() for marker in _DEVICE_INFO_DEPRECATION_MARKERS)
+    ]
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: Any) -> None:
     """Enable custom integrations for all tests."""
+
+
+@pytest.fixture(autouse=True)
+def _fail_on_device_info_deprecation(caplog: pytest.LogCaptureFixture) -> Iterator[None]:
+    """Fail the test when Home Assistant logs a DeviceInfo deprecation."""
+    caplog.set_level(logging.WARNING)
+    yield
+    messages = device_info_deprecation_logs(caplog.records)
+    assert not messages, messages
+
+
+@pytest.fixture
+def device_info_fields() -> Callable[[Any], dict[str, Any]]:
+    """Return a reader that does not use deprecated DeviceInfo mapping access."""
+    return read_device_info
 
 
 @pytest.fixture
